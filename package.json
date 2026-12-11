@@ -1,0 +1,17 @@
+{
+  "name": "lifelog-query",
+  "version": "1.0.0",
+  "private": true,
+  "description": "无状态只读查询端点: 收 Grafana /api/ds/query 形状的请求, 直连 Neon 只读账号, 返回帧格式",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
