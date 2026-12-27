@@ -40,6 +40,12 @@ npm start
 
 可选的 `PUBLIC_ASSET_MAP` 和 `PUBLIC_ASSET_FIELDS` 只用于预载。将已验证的 HTTPS 对象 URL 在指定图片列中精确映射为同源 `/assets/...`，未命中保留原值；不会转发任意 URL。资产清单、静态文件和版本组合须一起验收，不能将私有桶放入清单。
 
+## 持续交付
+
+- PR 只跑测试及镜像探针。上游仓库 main 收到 push 且 Actions 变量 `GLANCE_AUTO_DEPLOY=true` 时，校验同一镜像的归档后通过 query 专用受限通道交付。只有隔离探针及 Coolify 切换后的真实检查通过，deliver 任务才成功。
+- 首次配置、暂停、重试、兼容性及回退见 [站点交付文档](https://github.com/Myka2003/glance/tree/main/deploy/delivery)。只改查询代码也要满足当前站点及已审批公开预载清单。改 SQL 或权限需独立审核，不将数据库部署绑定到 push。
+- 手动 `workflow_dispatch` 用于发布 GHCR 镜像，不会自动替换生产实例。
+
 ## 请求与发布
 
 - `GET /api/health`：`{"status":"ok"}`，不访问数据库。上线必须另做一次真实数据探针。

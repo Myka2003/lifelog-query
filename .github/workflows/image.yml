@@ -9,6 +9,8 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    outputs:
+      digest: ${{ steps.package.outputs.digest }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,6 +25,23 @@ jobs:
           docker run --network none --name probe -d -e QUERY_TOKEN=ci-only -e DATABASE_URL=postgres://example.invalid/db checked-query
           trap 'docker rm -f probe' EXIT
           timeout 20 bash -c 'until docker exec probe node -e "fetch(\"http://127.0.0.1:18083/api/health\").then(r=>process.exit(r.ok?0:1))"; do sleep 1; done'
+      - name: Package the verified image for the private receiver
+        id: package
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Myka2003/lifelog-query' && vars.GLANCE_AUTO_DEPLOY == 'true'
+        run: |
+          set -euo pipefail
+          image="localhost/glance-query:gh-$GITHUB_SHA"
+          docker tag checked-query "$image"
+          docker save "$image" | gzip -1 > image.tar.gz
+          echo "digest=$(sha256sum image.tar.gz | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - if: steps.package.outputs.digest != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: delivery-${{ github.run_attempt }}
+          path: image.tar.gz
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
       - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         run: docker save checked-query -o image.tar
       - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
@@ -31,6 +50,45 @@ jobs:
           name: query-image
           path: image.tar
           retention-days: 1
+  deliver:
+    needs: verify
+    name: deliver-${{ needs.verify.outputs.digest }}
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.verify.outputs.digest != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: production-query
+      cancel-in-progress: false
+    permissions:
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: delivery-${{ github.run_attempt }}
+      - name: Upload to the role-restricted receiver and await its health gate
+        shell: bash
+        env:
+          DIGEST: ${{ needs.verify.outputs.digest }}
+          TARGET: ${{ secrets.GLANCE_HOST }}
+          HOST_KEY: ${{ secrets.GLANCE_HOST_KEY }}
+          SHIP_KEY: ${{ secrets.GLANCE_SHIP_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(sha256sum image.tar.gz | cut -d' ' -f1)" = "$DIGEST"
+          tmp=$(mktemp -d)
+          trap 'rm -f "$tmp/key" "$tmp/known" "$tmp/result"; rmdir "$tmp"' EXIT
+          printf '%s\n' "$SHIP_KEY" > "$tmp/key"
+          printf 'glance-receiver %s\n' "$HOST_KEY" > "$tmp/known"
+          unset SHIP_KEY HOST_KEY
+          {
+            printf '%s %s %s %s %s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA" "$DIGEST" "$(stat -c %s image.tar.gz)"
+            dd if=image.tar.gz bs=1M status=none
+          } | ssh -F /dev/null -T -i "$tmp/key" -o IdentitiesOnly=yes -o IdentityAgent=none \
+            -o HostKeyAlias=glance-receiver -o UserKnownHostsFile="$tmp/known" \
+            -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=20 \
+            -o ServerAliveInterval=20 -o ServerAliveCountMax=6 "shipquery@$TARGET" release-v1 | tee "$tmp/result"
+          grep -Ex "OK $GITHUB_SHA localhost/glance-query@sha256:[a-f0-9]{64}" "$tmp/result" >> "$GITHUB_STEP_SUMMARY"
   publish:
     needs: verify
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
