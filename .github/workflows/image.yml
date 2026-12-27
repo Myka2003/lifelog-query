@@ -32,7 +32,22 @@ jobs:
           set -euo pipefail
           image="localhost/glance-query:gh-$GITHUB_SHA"
           docker tag checked-query "$image"
-          docker save "$image" | gzip -1 > image.tar.gz
+          # Omit only verified, content-addressed blobs from the final-stage base.
+          base=$(awk '/^FROM docker.io/ { ref=$2 } END { print ref }' Dockerfile)
+          docker pull --platform linux/amd64 "$base"
+          docker save "$base" | tar xOf - manifest.json | jq -er '.[0].Layers[]' > base.layers
+          mkdir bundle
+          docker save "$image" | tar xf - -C bundle
+          cd bundle
+          while read -r blob; do
+            [[ "$blob" =~ ^blobs/sha256/[0-9a-f]{64}$ ]]
+            echo "${blob##*/}  $blob" | sha256sum -c --quiet
+            rm -- "$blob"
+          done < ../base.layers
+          tar czf ../image.tar.gz manifest.json index.json oci-layout blobs
+          cd ..
+          test "$(stat -c %s image.tar.gz)" -lt 8388608
+          du -h image.tar.gz
           echo "digest=$(sha256sum image.tar.gz | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - if: steps.package.outputs.digest != ''
         uses: actions/upload-artifact@v4
