@@ -1,0 +1,54 @@
+name: Query image
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts && node --test
+      - name: Verify local HTTP process without database access
+        run: |
+          docker build -t checked-query .
+          docker run --network none --name probe -d -e QUERY_TOKEN=ci-only -e DATABASE_URL=postgres://example.invalid/db checked-query
+          trap 'docker rm -f probe' EXIT
+          timeout 20 bash -c 'until docker exec probe node -e "fetch(\"http://127.0.0.1:18083/api/health\").then(r=>process.exit(r.ok?0:1))"; do sleep 1; done'
+      - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        run: docker save checked-query -o image.tar
+      - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: query-image
+          path: image.tar
+          retention-days: 1
+  publish:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: query-image
+      - name: Push tested image and record digest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          docker load -i image.tar
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_SHA"
+          docker tag checked-query "$image"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"
+          docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image" >> "$GITHUB_STEP_SUMMARY"

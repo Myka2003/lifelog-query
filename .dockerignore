@@ -1,0 +1,11 @@
+**
+!package.json
+!package-lock.json
+!lib/
+lib/*
+!lib/handler.js
+!lib/server.js
+!lib/pool.js
+!lib/snapshot.js
+!queries.lock.json
+!server.js
