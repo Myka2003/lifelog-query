@@ -3,7 +3,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 COPY lib/ ./lib/
-COPY server.js queries.lock.json ./
+COPY server.js queries.lock.json named-queries.json ./
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=18083 QUERY_PROFILE=public NODE_OPTIONS=--max-old-space-size=96
 USER node
 EXPOSE 18083

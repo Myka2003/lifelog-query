@@ -15,7 +15,7 @@ npm start
 | 环境 | 地址 | 查询权限 |
 | --- | --- | --- |
 | 本地默认 | `127.0.0.1:18083` | `QUERY_PROFILE=public`，仅文娱 |
-| 本地完整 | `HOST=127.0.0.1 QUERY_PROFILE=local npm start` | 允许文娱和健康清单，非回环地址拒绝启动 |
+| 本地完整 | `HOST=127.0.0.1 QUERY_PROFILE=local npm start` | 同一展示契约，保留回环限制，不再接受旧的健康底表 SQL |
 | 公开版 Dockerfile | `HOST=0.0.0.0 PORT=18083` | `public`，只对站点内部网络开放，不映射宿主机端口 |
 
 `server.js` 是标准容器入口，`api/` 下旧平台适配器不打入镜像。生产只读角色要独立限制可读表与视图，不能因为有查询清单就扩大授权。数据库连接和服务令牌均不能下发到浏览器。
@@ -45,6 +45,10 @@ npm start
 - PR 只跑测试及镜像探针。上游仓库 main 收到 push 且 Actions 变量 `GLANCE_AUTO_DEPLOY=true` 时，校验同一镜像的归档后通过 query 专用受限通道交付。只有隔离探针及 Coolify 切换后的真实检查通过，deliver 任务才成功。
 - 首次配置、暂停、重试、兼容性及回退见 [站点交付文档](https://github.com/Myka2003/glance/tree/main/deploy/delivery)。只改查询代码也要满足当前站点及已审批公开预载清单。改 SQL 或权限需独立审核，不将数据库部署绑定到 push。
 - 手动 `workflow_dispatch` 用于发布 GHCR 镜像，不会自动替换生产实例。
+
+## 健康体育的命名查询
+
+`POST /api/ds/query` 的每个条目只能选择 `queryId` 或 `rawSql` 之一。如 `{"refId":"heatDays","queryId":"sport.heat"}`。健康体育只用 [7 个固定查询](named-queries.json)，没有参数或用户输入拼接，读取数据仓授权的 `serving.sport_*` 图表视图。原始活动名、绝对位置、设备、会话标识和睡眠原始记录未授权。轨迹只显示归一化抽稀图形。预载由外部的 18 条文娱 SQL 清单与镜像内的 7 个命名查询组成；不要把命名查询再塞进 public.json。
 
 ## 请求与发布
 

@@ -8,4 +8,5 @@ lib/*
 !lib/pool.js
 !lib/snapshot.js
 !queries.lock.json
+!named-queries.json
 !server.js

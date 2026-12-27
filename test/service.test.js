@@ -28,11 +28,23 @@ test('invalid requests and unknown SQL fail before database access', async () =>
   assert.equal((await handleDsQuery({ queries: [...body().queries, {refId: 'B',rawSql: health}] }, env, req, neverConnect)).status, 403);
 });
 
-test('approved SQL keeps columnar frames, private data requires explicit loopback mode', async () => {
+test('only the seven named sports views can supply public chart frames', async () => {
+  const named = queryId => ({ queries: [{refId:'A',queryId}] });
+  for (const name of ['heat','years','wall','points','latest','weeks','sleep']) {
+    const r = await handleDsQuery(named('sport.' + name),env,req,fake);
+    assert.equal(r.status,200);
+  }
+  for (const name of ['sport.raw','sport.heat; DELETE', 'toString', '__proto__'])
+    assert.equal((await handleDsQuery(named(name),env,req,neverConnect)).status,403);
+  assert.equal((await handleDsQuery({queries:[{queryId:'sport.heat',rawSql:media}]},env,req,neverConnect)).status,400);
+  assert.equal((await handleDsQuery(body('SELECT * FROM serving.sport_heat'),env,req,neverConnect)).status,403);
+});
+
+test('approved SQL keeps columnar frames; raw health access is retired on both profiles', async () => {
   const r = await handleDsQuery(body(), env, req, fake);
   assert.deepEqual(r.json.results.A.frames[0].data.values, [[2025, 2026], ['x', 'y']]);
   const local = { ...env, QUERY_PROFILE: 'local', HOST: '127.0.0.1' };
-  assert.equal((await handleDsQuery(body(health), local, req, fake)).status, 200);
+  assert.equal((await handleDsQuery(body(health), local, req, neverConnect)).status, 403);
   assert.equal((await handleDsQuery(body(health), {...local, HOST: '0.0.0.0'}, req, neverConnect)).status, 403);
 });
 

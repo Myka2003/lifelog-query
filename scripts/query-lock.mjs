@@ -17,11 +17,16 @@ function keys(page) {
     return createHash('sha256').update(q).digest('hex');
   }))].sort();
 }
-const policy = { public: keys('media'), localOnly: keys('health') };
+const policy = { public: keys('media'), localOnly: [] };
+const named = JSON.parse(readFileSync(new URL('../named-queries.json',import.meta.url),'utf8'));
+const health = readFileSync(join(root,'health.yml'),'utf8');
+const ids = [...health.matchAll(/^ +queryId: +([a-z.]+)$/gm)].map(m=>m[1]);
+if (health.includes('rawSql:') || JSON.stringify(ids.sort()) !== JSON.stringify(Object.keys(named).sort()))
+  throw Error('Health must use the reviewed named views exactly once');
 if (policy.localOnly.some(key => policy.public.includes(key))) throw Error('Public and private query overlap');
 const result = JSON.stringify(policy, null, 2) + '\n';
 if (process.argv.includes('--check') || process.argv.includes('--public-manifest')) {
   if (result !== readFileSync(new URL('../queries.lock.json', import.meta.url), 'utf8')) throw Error('Query lock mismatch');
   if (process.argv.includes('--public-manifest')) process.stdout.write(JSON.stringify([...publicSQL]) + '\n');
-  else console.log(`Approved statements: ${policy.public.length} public, ${policy.localOnly.length} loopback only`);
+  else console.log(`Approved statements: ${policy.public.length} media, ${ids.length} named, ${policy.localOnly.length} loopback only`);
 } else process.stdout.write(result);
