@@ -5,5 +5,7 @@
   "sport.points": "SELECT t,hr,pace,elev,dist FROM serving.sport_points ORDER BY t",
   "sport.latest": "SELECT t,o,y,dist_m,dur_s,avg_hr,max_hr,cal,has_gps FROM serving.sport_latest",
   "sport.weeks": "SELECT x,s0,lb FROM serving.sport_weeks ORDER BY x",
-  "sport.sleep": "SELECT x,s0,s1,s2,lb FROM serving.sport_sleep ORDER BY x"
+  "sport.sleep": "SELECT x,s0,s1,s2,lb FROM serving.sport_sleep ORDER BY x",
+  "engineering.github.heat": "SELECT d,w,wd,n,s0,lb FROM serving.engineering_github_heat ORDER BY d",
+  "engineering.github.years": "SELECT y,total,active,longest,through FROM serving.engineering_github_years ORDER BY y DESC"
 }

@@ -19,10 +19,16 @@ function keys(page) {
 }
 const policy = { public: keys('media'), localOnly: [] };
 const named = JSON.parse(readFileSync(new URL('../named-queries.json',import.meta.url),'utf8'));
-const health = readFileSync(join(root,'health.yml'),'utf8');
-const ids = [...health.matchAll(/^ +queryId: +([a-z.]+)$/gm)].map(m=>m[1]);
-if (health.includes('rawSql:') || JSON.stringify(ids.sort()) !== JSON.stringify(Object.keys(named).sort()))
-  throw Error('Health must use the reviewed named views exactly once');
+const ids = [];
+for (const [page,prefix] of [['health','sport.'],['engineering','engineering.github.']]) {
+  const src = readFileSync(join(root,page+'.yml'),'utf8');
+  const refs = [...src.matchAll(/^ +queryId: +([a-z.]+)$/gm)].map(m=>m[1]);
+  if (src.includes('rawSql:') || !refs.length || refs.length !== (src.match(/\bqueryId:/g)||[]).length ||
+      refs.some(id=>!id.startsWith(prefix))) throw Error(page+': expected named projections only');
+  ids.push(...refs);
+}
+if (JSON.stringify(ids.sort()) !== JSON.stringify(Object.keys(named).sort()))
+  throw Error('Use each reviewed named view exactly once');
 if (policy.localOnly.some(key => policy.public.includes(key))) throw Error('Public and private query overlap');
 const result = JSON.stringify(policy, null, 2) + '\n';
 if (process.argv.includes('--check') || process.argv.includes('--public-manifest')) {

@@ -28,7 +28,18 @@ test('invalid requests and unknown SQL fail before database access', async () =>
   assert.equal((await handleDsQuery({ queries: [...body().queries, {refId: 'B',rawSql: health}] }, env, req, neverConnect)).status, 403);
 });
 
-test('only the seven named sports views can supply public chart frames', async () => {
+test('engineering exposes the two calendar contracts only', async () => {
+  for (const suffix of ['heat','years','repo','raw','heat;','']) {
+    const allowed = ['heat','years'].includes(suffix);
+    const queryId = 'engineering.github.' + suffix;
+    const r = await handleDsQuery({queries:[{refId:'A',queryId}]},env,req,allowed ? fake : neverConnect);
+    assert.equal(r.status,allowed ? 200 : 403);
+  }
+  for (const sql of ['SELECT * FROM serving.engineering_github_heat','SELECT * FROM engineering.repository'])
+    assert.equal((await handleDsQuery(body(sql),env,req,neverConnect)).status,403);
+});
+
+test('only the seven named sports views can supply public sports frames', async () => {
   const named = queryId => ({ queries: [{refId:'A',queryId}] });
   for (const name of ['heat','years','wall','points','latest','weeks','sleep']) {
     const r = await handleDsQuery(named('sport.' + name),env,req,fake);
