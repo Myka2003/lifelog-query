@@ -46,9 +46,12 @@ npm start
 - 首次配置、暂停、重试、兼容性及回退见 [站点交付文档](https://github.com/Myka2003/glance/tree/main/deploy/delivery)。只改查询代码也要满足当前站点及已审批公开预载清单。改 SQL 或权限需独立审核，不将数据库部署绑定到 push。
 - 手动 `workflow_dispatch` 用于发布 GHCR 镜像，不会自动替换生产实例。
 
-## 健康体育与工程的命名查询
+## 档案快照与命名查询
 
-`POST /api/ds/query` 的每个条目只能选择 `queryId` 或 `rawSql` 之一。如 `{"refId":"heatDays","queryId":"sport.heat"}`。工程页只用 `engineering.github.heat` 和 `engineering.github.years`，仅返回日总量和基于日总量的年统计。健康体育只用 [7 个固定查询](named-queries.json)，没有参数或用户输入拼接，读取数据仓授权的 `serving.sport_*` 图表视图。原始活动名、绝对位置、设备、会话标识和睡眠原始记录未授权。轨迹只显示归一化抽稀图形。预载由外部的 18 条文娱 SQL 清单与镜像内的 9 个命名查询（7 个健康体育、2 个工程）组成；不要把命名查询再塞进 public.json。
+启用公共预载后，额外读取数据仓的三个 archive 视图。先校验整批输入，再生成并检查限额；失败或超限保留上一代，最长 24 小时。唯一允许浏览器 GET 的内容为 /archive/v1/{media,sport,engineering}/index 与相同前缀下的公开条目 UUID。preview 仅供 Glance 组装。索引不含完整评论或运动曲线。无任意过滤参数、直接查库或 GitHub 请求。外网入口必须匹配精确路由并去掉 cookie 与鉴权头，不要直接暴露服务端口。
+
+
+`POST /api/ds/query` 的每个条目只能选择 `queryId` 或 `rawSql` 之一。如 `{"refId":"heatDays","queryId":"sport.heat"}`。工程页只用 `engineering.github.heat` 和 `engineering.github.years`，仅返回日总量和基于日总量的年统计。健康体育只用 [7 个固定查询](named-queries.json)，没有参数或用户输入拼接，读取数据仓授权的 `serving.sport_*` 图表视图。原始活动名、绝对位置、设备、会话标识和睡眠原始记录未授权。轨迹只显示归一化抽稀图形。预载使用冻结的 18 条旧版文娱 SQL（scripts/legacy-media.json，用于回退），另加命名查询（7 健康、2 工程、2 文娱；与旧清单相同的去重）和 3 条私有装配语句；不要把命名查询再塞进 public.json。
 
 ## 请求与发布
 

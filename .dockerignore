@@ -7,6 +7,10 @@ lib/*
 !lib/server.js
 !lib/pool.js
 !lib/snapshot.js
+!lib/archive.js
+!scripts/
+scripts/*
+!scripts/legacy-media.json
 !queries.lock.json
 !named-queries.json
 !server.js
