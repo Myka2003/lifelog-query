@@ -54,6 +54,17 @@ test('two sessions on one day count twice, activity days once',()=>{
   const {metrics,distribution}=JSON.parse(data.get('/archive/v1/sport/preview'));
   assert.deepEqual(metrics[1],[2,1,1]);assert.deepEqual(distribution[1],[2]);
 });
+test('non-GPS signals keep units, provenance and seconds when short; no private fields',()=>{
+  const read=basis=>JSON.parse(make('sport',[{id,kind:'运动',day:'2025-02-02',seconds:18,hr:102,peak:119,basis,
+    samples:[[0,102,null,null,null],[0.25,119,null,null,null]],raw_id:1234,sig:''}]).get('/archive/v1/sport/'+id));
+  const sample=read('observed');assert.ok(sample.meta.includes('18 秒'));
+  assert.ok(sample.metrics.some(([label])=>label==='采样均值'));
+  assert.ok(sample.metrics.some(([label])=>label==='采样峰值'));
+  assert.doesNotMatch(JSON.stringify(sample),/raw_id|最高心率|observed|session_id/);
+  assert.equal(sample.series[1].length,2);
+  assert.ok(read('linked_observed').metrics.some(([,v])=>v==='按分钟匹配'));
+  assert.ok(read('recorded').metrics.some(([label])=>label==='平均心率'));
+});
 test('archive URL allowlist: no SQL, alternate spelling, raw IDs or query',()=>{
   for(const p of ['/archive/v1/media/index','/archive/v1/engineering/preview','/archive/v1/sport/'+id])assert.ok(archivePaths.test(p));
   for(const p of ['/archive/v1/media/raw','/archive/v1/sport/2','/archive/v1/media/../index','/archive/v1/sport/index?q=a','/archive/v1/media/index/']) assert.ok(!archivePaths.test(p));
