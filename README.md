@@ -48,6 +48,8 @@ npm start
 
 ## 档案快照与命名查询
 
+内网 preview 附可组合的 metrics（标题/数字/单位/相对查询串）、distribution（分类/计数/查询串/色板位置）、ranking（标题/显示值/副标题/查询串）等长列；工程 wall 是去旧精选的纯集合，旧 cols 保持回退。分母来自同一批完整公开档案，不用页内条数、年度或 Top N。按数据仓 db/queries/archive-insights.sql 对账；未标注语言也计一仓。
+
 启用公共预载后，额外读取数据仓的三个 archive 视图。先校验整批输入，再生成并检查限额；失败或超限保留上一代，最长 24 小时。唯一允许浏览器 GET 的内容为 /archive/v1/{media,sport,engineering}/index 与相同前缀下的公开条目 UUID。preview 仅供 Glance 组装。索引不含完整评论或运动曲线。无任意过滤参数、直接查库或 GitHub 请求。外网入口必须匹配精确路由并去掉 cookie 与鉴权头，不要直接暴露服务端口。
 
 

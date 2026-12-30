@@ -30,6 +30,30 @@ test('different sessions on one day have independent keys, no coordinates, curve
   assert.doesNotMatch(data.get('/archive/v1/sport/index'),/series|120|session_id|"lat"/);
   assert.throws(()=>make('sport',[{id},{id}]));
 });
+test('insights count every experience, no list-only work, reviews once per work',()=>{
+  const data=make('media',[{id,kind:'film',events:[['2024-01-01',4,'a'],['2024-01-01',5,'b']],lists:[]},
+    {id:list,kind:'book',events:[],lists:[[list,'Reading',1]]}]);
+  const {metrics,distribution}=JSON.parse(data.get('/archive/v1/media/preview'));
+  assert.deepEqual(metrics[1],[2,2,1]);assert.deepEqual(distribution[1],[2,0]);
+  assert.equal(distribution[2][0],'?library=1&events=1&kind=film');
+  assert.deepEqual(JSON.parse(make('media',[]).get('/archive/v1/media/preview')).metrics[1],[0,0,0]);
+});
+test('language denominator covers all repositories, not projects or only five labels',()=>{
+  const rows=['C++','CSS','CSS','Swift','Rust','Go','C#','',null].map((language,i)=>({
+    id:id.slice(0,-1)+i,kind:i===8?'project':'repository',language,title:'Item',day:'2025-02-02',related:[]}));
+  const json=JSON.parse(make('engineering',rows).get('/archive/v1/engineering/preview'));
+  const [labels,values,urls]=json.distribution;
+  assert.equal(values.reduce((a,b)=>a+b,0),8);assert.equal(labels.length,7);
+  assert.equal(labels[0],'CSS');assert.ok(labels.includes('未标注'));
+  assert.ok(urls.includes('?library=1&kind=repository&language=C%2B%2B'));
+  assert.equal(json.ranking[0].length,4);assert.equal(json.cols[1][0].highlights.length,2);
+  assert.deepEqual(json.wall[1][0].highlights,[]);
+});
+test('two sessions on one day count twice, activity days once',()=>{
+  const data=make('sport',[id,list].map(id=>({id,day:'2025-05-01',kind:'步行',samples:[]})));
+  const {metrics,distribution}=JSON.parse(data.get('/archive/v1/sport/preview'));
+  assert.deepEqual(metrics[1],[2,1,1]);assert.deepEqual(distribution[1],[2]);
+});
 test('archive URL allowlist: no SQL, alternate spelling, raw IDs or query',()=>{
   for(const p of ['/archive/v1/media/index','/archive/v1/engineering/preview','/archive/v1/sport/'+id])assert.ok(archivePaths.test(p));
   for(const p of ['/archive/v1/media/raw','/archive/v1/sport/2','/archive/v1/media/../index','/archive/v1/sport/index?q=a','/archive/v1/media/index/']) assert.ok(!archivePaths.test(p));
